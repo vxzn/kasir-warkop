@@ -7,7 +7,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Literal
 
 import httpx
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
 
 import auth
@@ -52,10 +52,17 @@ def init_db():
                 dibayar INTEGER,
                 kembalian INTEGER,
                 dibuat TEXT NOT NULL,
-                waktu_bayar TEXT
+                waktu_bayar TEXT,
+                dibayar_oleh TEXT,
+                dibayar_oleh_nama TEXT
             )
             """
         )
+        # Database lama (sebelum ada pencatatan penerima pembayaran) ditambah kolomnya, data tetap.
+        ada = {r["name"] for r in conn.execute("PRAGMA table_info(tagihan)")}
+        for kolom in ("dibayar_oleh", "dibayar_oleh_nama"):
+            if kolom not in ada:
+                conn.execute(f"ALTER TABLE tagihan ADD COLUMN {kolom} TEXT")
         # Mempercepat rekap, yang selalu menyaring status dan rentang waktu bayar.
         conn.execute("CREATE INDEX IF NOT EXISTS idx_tagihan_waktu ON tagihan (status, waktu_bayar)")
         if DEMO_DATA:
@@ -106,14 +113,23 @@ def buat_tagihan(data: TagihanBaru):
 
 
 @app.get("/tagihan", dependencies=[Depends(auth.dibutuhkan("kasir", "pemilik"))])
-def daftar_tagihan(status: str | None = None):
+def daftar_tagihan(status: str | None = None, limit: int = Query(default=50, ge=1, le=200)):
+    """Riwayat tagihan terbaru (termasuk siapa yang menerima pembayaran).
+
+    Baris data contoh (pesanan_id negatif, dari DEMO_DATA) tidak ditampilkan di riwayat.
+    Untuk status LUNAS, urutan menurut waktu bayar terbaru.
+    """
+    urut = "waktu_bayar DESC, id DESC" if status == "LUNAS" else "id DESC"
     with db() as conn:
         if status:
             rows = conn.execute(
-                "SELECT * FROM tagihan WHERE status = ? ORDER BY id DESC", (status,)
+                f"SELECT * FROM tagihan WHERE status = ? AND pesanan_id > 0 ORDER BY {urut} LIMIT ?",
+                (status, limit),
             ).fetchall()
         else:
-            rows = conn.execute("SELECT * FROM tagihan ORDER BY id DESC").fetchall()
+            rows = conn.execute(
+                f"SELECT * FROM tagihan WHERE pesanan_id > 0 ORDER BY {urut} LIMIT ?", (limit,)
+            ).fetchall()
     return [dict(r) for r in rows]
 
 
@@ -161,8 +177,9 @@ def detail_tagihan(pesanan_id: int):
     return t
 
 
-@app.post("/tagihan/{pesanan_id}/bayar", dependencies=[Depends(auth.dibutuhkan("kasir", "pemilik"))])
-def bayar(pesanan_id: int, data: Pembayaran):
+@app.post("/tagihan/{pesanan_id}/bayar")
+def bayar(pesanan_id: int, data: Pembayaran, klaim: dict = Depends(auth.dibutuhkan("kasir", "pemilik"))):
+    penerima = auth.identitas(klaim)     # kasir/pemilik yang menerima uang
     with db() as conn:
         t = _ambil(conn, pesanan_id)
     if t is None:
@@ -181,12 +198,15 @@ def bayar(pesanan_id: int, data: Pembayaran):
     with db() as conn:
         cur = conn.execute(
             "UPDATE tagihan SET status = 'LUNAS', metode = ?, dibayar = ?, "
-            "kembalian = ?, waktu_bayar = ? WHERE pesanan_id = ? AND status = 'BELUM_BAYAR'",
+            "kembalian = ?, waktu_bayar = ?, dibayar_oleh = ?, dibayar_oleh_nama = ? "
+            "WHERE pesanan_id = ? AND status = 'BELUM_BAYAR'",
             (
                 data.metode,
                 dibayar,
                 kembalian,
                 sekarang().isoformat(timespec="seconds"),
+                penerima["sub"],
+                penerima["nama"],
                 pesanan_id,
             ),
         )
@@ -198,7 +218,7 @@ def bayar(pesanan_id: int, data: Pembayaran):
         r = httpx.patch(
             f"{PESANAN_URL}/pesanan/{pesanan_id}/status",
             json={"status": "DIBAYAR"},
-            headers=auth.header_layanan(),
+            headers=auth.header_layanan(penerima),     # X-User: siapa yang menerima pembayaran
             timeout=5,
         )
         r.raise_for_status()
@@ -220,7 +240,8 @@ def _set_status(pesanan_id: int, status: str):
     with db() as conn:
         conn.execute(
             "UPDATE tagihan SET status = ?, metode = NULL, dibayar = NULL, "
-            "kembalian = NULL, waktu_bayar = NULL WHERE pesanan_id = ?",
+            "kembalian = NULL, waktu_bayar = NULL, dibayar_oleh = NULL, dibayar_oleh_nama = NULL "
+            "WHERE pesanan_id = ?",
             (status, pesanan_id),
         )
 

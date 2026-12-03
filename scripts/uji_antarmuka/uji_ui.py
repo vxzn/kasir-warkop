@@ -114,6 +114,8 @@ with sync_playwright() as pw:
     page.wait_for_selector(".pesanan")
     cek(page.evaluate("document.body.dataset.tab") == "pesanan", "setelah pesan, otomatis ke tab Pesanan")
     cek("Menunggu bayar" in page.inner_text("#pesanan"), "pesanan berstatus Menunggu bayar")
+    nama_kasir = page.inner_text("#akun-nama")
+    cek(f"Dibuat oleh {nama_kasir}" in page.inner_text("#pesanan"), f"detail pesanan menampilkan pembuatnya: {nama_kasir}")
     page.screenshot(path=str(OUT / "hp-3-pesanan.png"))
 
     # bayar tunai
@@ -127,6 +129,7 @@ with sync_playwright() as pw:
     page.click("#bayar-ok")
     page.wait_for_function("document.querySelector('#pesanan').innerText.includes('Sudah dibayar')")
     cek(True, "pembayaran berhasil -> Sudah dibayar")
+    cek(f"Dibayar ke {nama_kasir}" in page.inner_text("#pesanan"), "detail pesanan menampilkan kasir penerima pembayaran")
     cek("Kembalian Rp 29.000" in page.inner_text("#toast"), "toast menyebut kembalian")
     cek("1 transaksi" in page.inner_text("#laporan"), "laporan harian ikut diperbarui")
 
@@ -291,6 +294,13 @@ with sync_playwright() as pw:
     pg.wait_for_function("document.querySelector('#rekap-isi').getAttribute('aria-busy') === 'false' && document.querySelector('#rekap-isi .kpi')")
     sesudah = int(pg.inner_text("#rekap-isi .kartu-kpi:nth-child(2) strong"))
     cek(sesudah == sebelum + 1, f"rekap harian bertambah satu transaksi setelah pembayaran ({sebelum} -> {sesudah})")
+
+    pg.wait_for_selector("#rekap-riwayat table tbody tr")
+    cek(pg.locator("#rekap-riwayat table tbody tr").count() >= 1, "riwayat pembayaran tampil di halaman Rekap")
+    nama_pemilik = pg.inner_text("#akun-nama")
+    cek(nama_pemilik in pg.inner_text("#rekap-riwayat tbody tr:first-child"),
+        f"riwayat tagihan menampilkan penerima pembayaran terbaru: {nama_pemilik}")
+    cek("Diterima oleh" in pg.inner_text("#rekap-riwayat thead"), "kolom 'Diterima oleh' ada di riwayat")
 
     # rekap kosong: pilih tanggal di masa lalu jauh
     pg.fill("#rekap-tgl", "2020-01-01")

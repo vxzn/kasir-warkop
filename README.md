@@ -21,7 +21,7 @@ Sistem kasir untuk warung kopi: kasir **masuk dengan akun**, memesan makanan/min
 | Analisis HCI | 10 heuristik Nielsen dan prinsip ergonomi, dipetakan ke fitur | [`docs/02-analisis-hci.md`](docs/02-analisis-hci.md) |
 | Design system | Warna (kontras terukur), tipografi, spasi, komponen | [`docs/03-design-system.md`](docs/03-design-system.md) |
 | Strategi multi-platform | Tata letak HP/tablet/desktop, PWA | [`docs/04-multiplatform.md`](docs/04-multiplatform.md) |
-| Evaluasi usability | Uji otomatis 84 pemeriksaan, evaluasi heuristik, rencana uji pengguna | [`docs/05-evaluasi-usability.md`](docs/05-evaluasi-usability.md) |
+| Evaluasi usability | Uji otomatis 89 pemeriksaan, evaluasi heuristik, rencana uji pengguna | [`docs/05-evaluasi-usability.md`](docs/05-evaluasi-usability.md) |
 | Pengembangan lanjutan | Autentikasi (JWT) dan rekap penjualan: rancangan, keputusan, keterbatasan | [`docs/07-pengembangan-lanjutan.md`](docs/07-pengembangan-lanjutan.md) |
 | Bahan presentasi | Alur presentasi sesi Collaborative Learning | [`docs/06-bahan-presentasi.md`](docs/06-bahan-presentasi.md) |
 | Wireframe dan design system visual | SVG untuk HP, tablet, desktop | [`design/`](design) |
@@ -59,7 +59,7 @@ Menu, pesanan, dan pembayaran **tidak** bisa dipakai tanpa token: setiap permint
 | **pembayaran** | Tagihan, pembayaran (tunai/QRIS/transfer), kembalian, laporan harian, **rekap harian/mingguan/bulanan** | SQLite (`pembayaran.db`) |
 | **gateway** | Satu pintu masuk, melayani frontend dan meneruskan `/api/*` | - |
 
-Panggilan antar-layanan (pesanan -> menu, pesanan -> pembayaran, pembayaran -> pesanan) memakai `X-Service-Key` rahasia yang **dihapus oleh gateway** pada permintaan dari luar, sehingga klien tidak bisa memalsukannya.
+Panggilan antar-layanan (pesanan -> menu, pesanan -> pembayaran, pembayaran -> pesanan) memakai `X-Service-Key` rahasia yang **dihapus oleh gateway** pada permintaan dari luar, sehingga klien tidak bisa memalsukannya. Identitas kasir yang bertindak ikut diteruskan lewat header `X-User` (JSON base64url: nama pengguna, nama, peran). `X-User` hanya dipercaya bila `X-Service-Key` sah pada permintaan yang sama, selalu divalidasi ulang oleh penerima, dan juga dihapus gateway dari klien luar. Hasilnya, **setiap pesanan dan tagihan mencatat siapa kasir yang membuat dan menerima pembayarannya**; nama itu tampil di kartu pesanan dan di riwayat pembayaran (halaman Rekap).
 
 Setiap layanan punya database sendiri (prinsip microservices) dan hanya berkomunikasi lewat HTTP/REST.
 
@@ -90,10 +90,10 @@ Buka **http://localhost:8080** dan masuk dengan akun awal:
 
 | Peran | Nama pengguna | Kata sandi awal | Bisa |
 |---|---|---|---|
-| Pemilik | `pemilik` | `pemilik123` | Semua, termasuk Rekap penjualan dan tambah menu/akun |
-| Kasir | `kasir1` | `kasir123` | Menu, pesanan, pembayaran, laporan hari ini |
+| Pemilik | `pemilik` | `PEMILIK_PASSWORD` di `.env` | Semua, termasuk Rekap penjualan dan tambah menu/akun |
+| Kasir | `kasir1` | `KASIR_PASSWORD` di `.env` | Menu, pesanan, pembayaran, laporan hari ini |
 
-> **Hanya untuk demo.** Sebelum dipakai sungguhan, salin `.env.example` menjadi `.env` lalu ganti `JWT_SECRET`, `SERVICE_KEY`, `PEMILIK_PASSWORD`, dan `KASIR_PASSWORD`. Sandi awal hanya dipakai saat database akun masih kosong. Isi `DEMO_DATA=true` di `.env` bila ingin 60 hari data contoh agar Rekap langsung terisi.
+> **Rahasia ada di `.env`, bukan di repository.** Sebelum `docker compose up`, buat `.env` dengan `python scripts/buat_env.py --demo` (rahasia dan sandi acak; sandi dicetak sekali di layar). `docker-compose.yml` hanya merujuk `${JWT_SECRET}`, `${SERVICE_KEY}`, `${PEMILIK_PASSWORD}`, `${KASIR_PASSWORD}`; bila `.env` belum ada, compose berhenti dengan pesan yang jelas. `.env` sudah di `.gitignore`, dan `scripts/cek_tanpa_rahasia.py` (dijalankan CI) memastikan tidak ada rahasia yang ikut ke GitHub. Sandi awal hanya dipakai saat database akun masih kosong. `DEMO_DATA=true` mengisi 60 hari data contoh agar Rekap langsung terisi.
 
 Untuk mematikan: `docker compose down` (tambahkan `-v` untuk menghapus data).
 
@@ -123,7 +123,7 @@ Semua endpoint kecuali `POST /api/auth/login` memerlukan token. **K** = kasir, *
 | GET | `/api/pesanan`, `/api/pesanan/{id}` | Daftar / detail pesanan | K, P |
 | PATCH | `/api/pesanan/{id}/status` | `SELESAI` (pengguna) atau `DIBAYAR` (hanya antar-layanan) | K, P, L |
 | POST | `/api/pesanan/{id}/batal` | Batalkan pesanan | K, P |
-| GET | `/api/tagihan`, `/api/tagihan/{pesanan_id}` | Daftar / detail tagihan | K, P |
+| GET | `/api/tagihan`, `/api/tagihan/{pesanan_id}` | Riwayat / detail tagihan (memuat `dibayar_oleh_nama`) | K, P |
 | POST | `/api/tagihan/{pesanan_id}/bayar` | Bayar (`metode`, `jumlah_bayar`) | K, P |
 | GET | `/api/tagihan/laporan` | Pendapatan hari ini | K, P |
 | GET | `/api/tagihan/rekap?periode=harian\|mingguan\|bulanan&tanggal=YYYY-MM-DD` | **Rekap penjualan periode tertentu** | P |
@@ -134,7 +134,7 @@ Contoh:
 
 ```bash
 TOKEN=$(curl -s -X POST http://localhost:8080/api/auth/login -H "Content-Type: application/json" \
-  -d '{"username":"pemilik","password":"pemilik123"}' | python3 -c "import sys,json;print(json.load(sys.stdin)['access_token'])")
+  -d "{\"username\":\"pemilik\",\"password\":\"$PEMILIK_PASSWORD\"}" | python3 -c "import sys,json;print(json.load(sys.stdin)['access_token'])")
 curl -H "Authorization: Bearer $TOKEN" "http://localhost:8080/api/tagihan/rekap?periode=mingguan"
 ```
 
@@ -161,13 +161,15 @@ kasir-warkop/
 ├── gateway/nginx.conf     # API gateway + penyaji frontend
 ├── scripts/
 │   ├── smoke_test.py      # uji integrasi backend (login, 401/403, alur, rekap)
-│   ├── uji_unit/          # 59 uji unit tanpa Docker
+│   ├── uji_unit/          # 70 uji unit tanpa Docker
 │   ├── cek_modul_sama.py  # auth.py identik di semua layanan
 │   ├── cek_proteksi_route.py  # setiap endpoint punya aturan akses
+│   ├── cek_tanpa_rahasia.py   # tidak ada rahasia di compose/.env.example
+│   ├── buat_env.py        # membuat .env dengan rahasia acak
 │   ├── kontras.py         # pemeriksa kontras warna
 │   └── uji_antarmuka/     # uji UI otomatis (Playwright)
 ├── docker-compose.yml
-├── .env.example           # rahasia dan sandi awal (salin menjadi .env)
+├── .env.example           # contoh .env (nilai kosong). .env asli dibuat: python scripts/buat_env.py
 ├── .github/workflows/ci.yml
 └── README.md
 ```
@@ -185,6 +187,8 @@ kasir-warkop/
 - Token disimpan di `sessionStorage` (hilang saat tab ditutup). Aman dari CSRF, tetapi bisa dicuri bila ada celah XSS; frontend sudah meng-escape semua isi dinamis.
 - Pembatas percobaan login ada di memori satu proses (hilang saat restart).
 - Lalu lintas lokal memakai HTTP. Di cloud, pasang HTTPS di depan gateway agar token tidak terkirim polos.
+- Rahasia versi sebelumnya (nilai bawaan `dev-...` dan sandi demo) mungkin sudah ada di **riwayat commit** GitHub. Anggap itu bocor: jangan dipakai lagi, selalu buat `.env` baru dengan `buat_env.py`. Menghapusnya dari riwayat butuh `git filter-repo`, dan tidak diperlukan bila rahasia lama tidak dipakai.
+- Pesanan dan tagihan lama (sebelum fitur nama kasir) tidak punya nama kasir; kolom barunya ditambahkan otomatis dan terisi untuk transaksi berikutnya.
 - Rekap membaca langsung tabel `tagihan`; untuk data besar perlu agregasi terjadwal.
 
 ## Pengembangan lanjutan (opsional)

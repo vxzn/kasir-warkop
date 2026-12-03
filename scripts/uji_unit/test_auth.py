@@ -149,5 +149,80 @@ class UjiAkses(unittest.TestCase):
             auth.dibutuhkan("admin")
 
 
+class UjiIdentitasAntarLayanan(unittest.TestCase):
+    """X-User: siapa kasir yang bertindak, diteruskan antar-layanan bersama X-Service-Key."""
+
+    def setUp(self):
+        auth.muat_konfigurasi(RAHASIA, KUNCI)
+        self.kasir = {"sub": "kasir1", "nama": "Rina Kasir", "role": "kasir"}
+
+    def test_bolak_balik_termasuk_huruf_non_ascii(self):
+        orang = {"sub": "budi.s", "nama": "Budi Santoso \u00e9\u4e2d", "role": "pemilik"}
+        self.assertEqual(auth.baca_header_pengguna(auth.buat_header_pengguna(orang)), orang)
+
+    def test_header_hanya_berisi_ascii(self):
+        h = auth.buat_header_pengguna({"sub": "kasir1", "nama": "Rina \u00e9", "role": "kasir"})
+        h.encode("ascii")    # httpx menolak header non-ASCII
+
+    def test_header_layanan_membawa_kunci_dan_identitas(self):
+        h = auth.header_layanan(self.kasir)
+        self.assertEqual(h["X-Service-Key"], KUNCI)
+        self.assertEqual(auth.baca_header_pengguna(h["X-User"])["sub"], "kasir1")
+        self.assertNotIn("X-User", auth.header_layanan())
+
+    def test_pemanggil_layanan_dengan_x_user_sah(self):
+        h = auth.header_layanan(self.kasir)
+        k = auth.periksa_akses(None, h["X-Service-Key"], (), True, x_user=h["X-User"])
+        self.assertEqual(k["role"], "layanan")
+        self.assertEqual(auth.identitas(k), {"sub": "kasir1", "nama": "Rina Kasir", "role": "kasir"})
+
+    def test_pemanggil_layanan_tanpa_x_user_tidak_punya_identitas(self):
+        k = auth.periksa_akses(None, KUNCI, (), True)
+        self.assertIsNone(auth.identitas(k))
+
+    def test_x_user_tanpa_kunci_layanan_diabaikan_dan_tidak_memberi_akses(self):
+        palsu = auth.buat_header_pengguna({"sub": "pemilik", "nama": "Pemilik", "role": "pemilik"})
+        with self.assertRaises(auth.AksesDitolak) as c:
+            auth.periksa_akses(None, None, ("pemilik",), True, x_user=palsu)
+        self.assertEqual(c.exception.status, 401)
+
+    def test_x_user_dengan_kunci_salah_ditolak(self):
+        palsu = auth.buat_header_pengguna(self.kasir)
+        with self.assertRaises(auth.AksesDitolak) as c:
+            auth.periksa_akses(None, "kunci-salah-tapi-panjang", (), True, x_user=palsu)
+        self.assertEqual(c.exception.status, 401)
+
+    def test_x_user_tidak_menimpa_identitas_token_pengguna(self):
+        # Pengguna biasa (token) mengirim X-User palsu: identitas tetap dari token.
+        token = "Bearer " + auth.buat_token({"sub": "kasir1", "nama": "Rina Kasir", "role": "kasir"}, RAHASIA, 3600)
+        palsu = auth.buat_header_pengguna({"sub": "pemilik", "nama": "Pemilik", "role": "pemilik"})
+        k = auth.periksa_akses(token, None, ("kasir",), True, x_user=palsu)
+        self.assertEqual(auth.identitas(k)["sub"], "kasir1")
+
+    def test_x_user_rusak_ditolak(self):
+        bagus = auth.buat_header_pengguna(self.kasir)
+        kasus = ["", "bukan-base64!!", "e30", _b64({"sub": "kasir1"}),
+                 _b64({"sub": "kasir1", "nama": "R", "role": "admin"}),      # peran tidak dikenal
+                 _b64({"sub": "Ada Spasi", "nama": "R", "role": "kasir"}),   # nama pengguna tidak sah
+                 _b64({"sub": "kasir1", "nama": "  ", "role": "kasir"}),     # nama kosong
+                 _b64({"sub": "kasir1", "nama": "R\nS", "role": "kasir"}),   # karakter kontrol
+                 _b64(["kasir1"]), "A" * 600, bagus[:-3] + "###"]
+        for h in kasus:
+            with self.subTest(h=h[:30]):
+                with self.assertRaises(auth.AksesDitolak):
+                    auth.periksa_akses(None, KUNCI, (), True, x_user=h) if h else auth.baca_header_pengguna(h)
+
+    def test_hanya_identitas_pengguna_yang_boleh_diteruskan(self):
+        with self.assertRaises(ValueError):
+            auth.buat_header_pengguna({"sub": "layanan", "nama": "layanan", "role": "layanan"})
+
+    def test_identitas_dari_token_langsung(self):
+        self.assertEqual(auth.identitas({"sub": "kasir1", "nama": "Rina", "role": "kasir"})["nama"], "Rina")
+
+
+def _b64(obj):
+    return base64.urlsafe_b64encode(json.dumps(obj).encode()).rstrip(b"=").decode()
+
+
 if __name__ == "__main__":
     unittest.main()

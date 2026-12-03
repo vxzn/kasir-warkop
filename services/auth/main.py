@@ -43,12 +43,12 @@ def sekarang_iso() -> str:
 def _mulai():
     with db() as conn:
         pengguna.init(conn)
-        pengguna.isi_awal(
-            conn,
-            os.getenv("PEMILIK_PASSWORD", "pemilik123"),
-            os.getenv("KASIR_PASSWORD", "kasir123"),
-            sekarang_iso(),
-        )
+        sandi_pemilik = os.getenv("PEMILIK_PASSWORD", "")
+        sandi_kasir = os.getenv("KASIR_PASSWORD", "")
+        if pengguna.jumlah(conn) == 0 and not (sandi_pemilik and sandi_kasir):
+            # Tidak ada sandi bawaan di kode: akun awal hanya dibuat dari nilai di .env.
+            raise RuntimeError("PEMILIK_PASSWORD dan KASIR_PASSWORD wajib diisi di .env untuk membuat akun awal")
+        pengguna.isi_awal(conn, sandi_pemilik, sandi_kasir, sekarang_iso())
 
 
 _mulai()

@@ -1,8 +1,9 @@
-# Rahasia dibaca dari file .env (salin dari .env.example). Nilai bawaan di bawah hanya untuk
-# pengembangan lokal dan WAJIB diganti saat dipakai di server sungguhan.
+# TIDAK ADA rahasia di berkas ini (berkas ini ikut ke GitHub). Semua rahasia dan sandi dibaca dari
+# berkas .env yang dibuat lokal (python scripts/buat_env.py) dan tidak ikut ke GitHub.
+# Bila ada yang belum diisi, `docker compose` berhenti dengan pesan yang menjelaskan apa yang kurang.
 x-keamanan: &keamanan
-  JWT_SECRET: ${JWT_SECRET:-dev-jwt-secret-ganti-sebelum-deploy-0123456789}
-  SERVICE_KEY: ${SERVICE_KEY:-dev-service-key-ganti-sebelum-deploy-0123456789}
+  JWT_SECRET: ${JWT_SECRET:?JWT_SECRET belum diisi. Jalankan python scripts/buat_env.py}
+  SERVICE_KEY: ${SERVICE_KEY:?SERVICE_KEY belum diisi. Jalankan python scripts/buat_env.py}
 
 x-cek-sehat: &cek-sehat
   test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
@@ -16,8 +17,8 @@ services:
     environment:
       <<: *keamanan
       DB_PATH: /data/auth.db
-      PEMILIK_PASSWORD: ${PEMILIK_PASSWORD:-pemilik123}
-      KASIR_PASSWORD: ${KASIR_PASSWORD:-kasir123}
+      PEMILIK_PASSWORD: ${PEMILIK_PASSWORD:?PEMILIK_PASSWORD belum diisi. Jalankan python scripts/buat_env.py}
+      KASIR_PASSWORD: ${KASIR_PASSWORD:?KASIR_PASSWORD belum diisi. Jalankan python scripts/buat_env.py}
       TOKEN_JAM: ${TOKEN_JAM:-8}
     volumes:
       - auth-data:/data

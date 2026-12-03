@@ -271,6 +271,9 @@ function renderPesanan() {
         <span class="status ${esc(p.status)}"><span aria-hidden="true">${s.ikon}</span> ${s.label}</span>
       </div>
       <ul>${p.item.map(i => `<li>${i.jumlah} &times; ${esc(i.nama)}</li>`).join('')}</ul>
+      ${p.dibuat_oleh_nama || p.dibayar_oleh_nama ? `<p class="oleh">${
+        [p.dibuat_oleh_nama ? 'Dibuat oleh ' + esc(p.dibuat_oleh_nama) : '',
+         p.dibayar_oleh_nama ? 'Dibayar ke ' + esc(p.dibayar_oleh_nama) : ''].filter(Boolean).join(' &middot; ')}</p>` : ''}
       <div class="bawah"><strong>${rp(p.total)}</strong><div class="aksi-baris">${aksi}</div></div>
     </article>`;
   }).join('') : `<p class="kosong">${state.tampil === 'aktif' ? 'Tidak ada pesanan aktif.' : 'Belum ada pesanan.'}</p>`;
@@ -424,6 +427,32 @@ function perbaruiKontrolRekap() {
   $('#rekap-next').disabled = awalPeriode(geser(r.acuan, r.periode, 1), r.periode) > hariIni();
 }
 
+function waktuPendek(iso) {
+  // '2026-11-24T12:11:00+07:00' -> '24 Nov, 12.11' (jam WIB apa adanya dari server)
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso || '');
+  if (!m) return '-';
+  const bln = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'][Number(m[2]) - 1];
+  return Number(m[3]) + ' ' + bln + ', ' + m[4] + '.' + m[5];
+}
+
+async function muatRiwayat() {
+  const el = $('#rekap-riwayat');
+  try {
+    const daftar = await api('/tagihan?status=LUNAS&limit=15');
+    if (!state.sesi) return;
+    el.innerHTML = daftar.length ? `<div class="tabel-bungkus"><table>
+      <caption class="sr">Riwayat pembayaran terbaru</caption>
+      <thead><tr><th scope="col">Waktu</th><th scope="col">Pesanan</th><th scope="col">Metode</th>
+        <th scope="col">Jumlah</th><th scope="col">Diterima oleh</th></tr></thead>
+      <tbody>${daftar.map(t => `<tr><th scope="row">${esc(waktuPendek(t.waktu_bayar))}</th>
+        <td>#${t.pesanan_id}</td><td>${esc(NAMA_METODE[t.metode] || t.metode || '-')}</td>
+        <td>${rp(t.jumlah)}</td><td>${esc(t.dibayar_oleh_nama || '-')}</td></tr>`).join('')}</tbody>
+    </table></div>` : '<p class="kosong">Belum ada pembayaran.</p>';
+  } catch (e) {
+    if (state.sesi) el.innerHTML = '<p class="kosong galat-blok">Riwayat belum bisa dimuat.</p>';
+  }
+}
+
 const NAMA_METODE = { TUNAI: 'Tunai', QRIS: 'QRIS', TRANSFER: 'Transfer', LAINNYA: 'Lainnya' };
 
 function renderRekap(d) {
@@ -496,6 +525,7 @@ async function muatRekap() {
   const r = state.rekap;
   if (!r.acuan) r.acuan = hariIni();
   perbaruiKontrolRekap();
+  muatRiwayat();
   const no = ++r.no;                       // abaikan jawaban lama bila pengguna cepat berpindah periode
   $('#rekap-isi').setAttribute('aria-busy', 'true');
   $('#rekap-label').textContent = 'Memuat…';

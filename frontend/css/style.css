@@ -237,6 +237,7 @@ input, select {
 .pesanan ul { margin: 8px 0; padding-left: 20px; color: var(--muted); }
 .pesanan .bawah { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .pesanan .aksi-baris { display: flex; gap: 8px; flex-wrap: wrap; }
+.pesanan .oleh { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
 .status { font-size: 13px; font-weight: 700; padding: 3px 10px; border-radius: 99px; color: #fff; white-space: nowrap; }
 .status.MENUNGGU_PEMBAYARAN { background: var(--warn); }
 .status.DIBAYAR { background: var(--ok); }

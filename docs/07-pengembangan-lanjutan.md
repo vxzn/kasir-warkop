@@ -41,6 +41,30 @@ Tanpa token: 401. Token benar tetapi peran tidak berhak: 403.
 - Token di `sessionStorage`; sesi bertahan saat muat ulang, hilang saat tab ditutup. Jika server menjawab 401 (token kedaluwarsa/rusak), pengguna dikembalikan ke login dengan pesan "Sesi berakhir".
 - Antarmuka menyesuaikan peran: kasir tidak melihat tab/tombol Rekap (dan walau memanggil API langsung tetap 403).
 
+### Rahasia di `.env`, bukan di repository
+- `docker-compose.yml` hanya berisi rujukan `${JWT_SECRET:?...}`, `${SERVICE_KEY:?...}`, `${PEMILIK_PASSWORD:?...}`, `${KASIR_PASSWORD:?...}`. Tanpa nilai bawaan dan tanpa nilai sungguhan; bila `.env` belum ada, `docker compose` berhenti dengan pesan yang menunjuk `python scripts/buat_env.py`.
+- `scripts/buat_env.py` membuat `.env` dengan rahasia acak (`secrets`), izin berkas dibatasi, dan menolak menimpa `.env` yang ada kecuali `--paksa`.
+- `.env` ada di `.gitignore`; `.env.example` berisi nilai kosong. `scripts/cek_tanpa_rahasia.py` menjaga hal ini dan dijalankan CI. CI membuat `.env` acak sendiri setiap kali berjalan.
+- Layanan menolak start bila `JWT_SECRET`/`SERVICE_KEY` kosong atau kurang dari 16 karakter.
+
+### Identitas kasir antar-layanan (`X-User`)
+Sebelumnya token membawa nama pengguna tetapi tidak disimpan, jadi tidak diketahui siapa yang menerima pembayaran.
+
+| Langkah | Yang terjadi |
+|---|---|
+| Kasir membuat pesanan | Pesanan menyimpan `dibuat_oleh` dan `dibuat_oleh_nama` dari token; saat memanggil menu/pembayaran, pesanan meneruskan identitas lewat `X-User` |
+| Kasir membayar | Pembayaran membaca identitas dari token, menyimpan `dibayar_oleh` dan `dibayar_oleh_nama` di tagihan, lalu memanggil pesanan (`DIBAYAR`) dengan `X-Service-Key` + `X-User` |
+| Pesanan menerima `DIBAYAR` | Wajib ada `X-User` sah (bila tidak, 400), menyimpan `dibayar_oleh*` di pesanan |
+| Tampilan | Kartu pesanan: "Dibuat oleh ..." dan "Dibayar ke ...". Halaman Rekap: tabel "Riwayat pembayaran terbaru" dengan kolom "Diterima oleh" |
+
+Aturan keamanan `X-User`:
+- Dipercaya **hanya** bila `X-Service-Key` sah pada permintaan yang sama; tanpa itu diabaikan.
+- Selalu divalidasi ulang oleh penerima: format base64url JSON, nama pengguna sesuai pola, peran dikenal, nama tercetak dan tidak kosong, panjang maksimum 512.
+- Pada permintaan pengguna biasa (token), identitas **selalu dari token**; `X-User` kiriman klien tidak menimpanya.
+- Gateway mengosongkan `X-User` dan `X-Service-Key` dari klien luar.
+- Database lama otomatis ditambah kolom baru (`ALTER TABLE`) tanpa kehilangan data; transaksi lama tidak punya nama kasir.
+- Riwayat tagihan tidak menampilkan baris data contoh (`pesanan_id` negatif).
+
 ## 2. Rekap penjualan
 
 `GET /api/tagihan/rekap?periode=harian|mingguan|bulanan&tanggal=YYYY-MM-DD` (pemilik), dilayani **layanan pembayaran** karena data pembayaran ada di sana.
@@ -58,10 +82,11 @@ UI Rekap: pilihan periode, panah geser periode + pemilih tanggal + "Hari ini" (t
 
 | Pengujian | Hasil | Catatan |
 |---|---|---|
-| `scripts/uji_unit/run_all.py` | 59 uji lolos | JWT (kedaluwarsa, dipalsukan, alg=none, peran), akun, hash, pembatas login, rekap (batas minggu/bulan, tahun kabisat, perbandingan) |
+| `scripts/uji_unit/run_all.py` | 70 uji lolos | JWT (kedaluwarsa, dipalsukan, alg=none, peran), `X-User` (sah, rusak, palsu, tanpa kunci layanan, tidak menimpa token), akun, hash, pembatas login, rekap |
+| `scripts/cek_tanpa_rahasia.py` | lolos | Compose dan `.env.example` bebas rahasia, `.env` diabaikan git |
 | `scripts/cek_modul_sama.py` | lolos | `auth.py` identik di 4 layanan |
 | `scripts/cek_proteksi_route.py` | 25 endpoint lolos | Analisis AST: tiap endpoint punya aturan akses atau memang publik |
-| `scripts/uji_antarmuka/uji_ui.py` (Playwright) | 84/84 lolos | Login, peran, rekap, keluar, token rusak, blokir login, 3 ukuran layar |
+| `scripts/uji_antarmuka/uji_ui.py` (Playwright) | 89/89 lolos | Login, peran, rekap, nama kasir di pesanan dan riwayat, keluar, token rusak, blokir login, 3 ukuran layar |
 | `docker compose config` | valid | |
 | `scripts/smoke_test.py` | **belum dijalankan di lingkungan pengembangan** | Perlu Docker; dijalankan di CI dan oleh Anda lewat `TUTORIAL.md` |
 

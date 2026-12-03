@@ -12,7 +12,7 @@ Durasi saran: 8-10 menit + tanya jawab. Siapkan dua tab browser: aplikasi (`http
 | 3:00 | Desain | Wireframe tiga ukuran dan design system | `design/*.svg` |
 | 4:30 | **Demo langsung** | Skenario di bagian 2 | Aplikasi berjalan |
 | 7:00 | HCI dan aksesibilitas | Heuristik Nielsen, hukum Fitts, kontras 17/17 lolos | `docs/02`, `docs/03` |
-| 8:00 | Evaluasi dan keterbatasan | 84 pemeriksaan otomatis, bug yang ditemukan dan diperbaiki, hasil uji pengguna | `docs/05` |
+| 8:00 | Evaluasi dan keterbatasan | 89 pemeriksaan otomatis, bug yang ditemukan dan diperbaiki, hasil uji pengguna | `docs/05` |
 | 9:00 | Penutup | Pengembangan lanjutan; nilai melayani pengguna | - |
 
 ## 2. Skenario demo (jalankan berurutan)
@@ -35,7 +35,7 @@ Sebelum presentasi: `docker compose down -v` lalu `docker compose up -d --build`
 |---|---|
 | Desain App multi-platform | Responsif 3 ukuran + PWA (`docs/04`, `design/wireframe-*.svg`) |
 | HCI/UX, user-centric | `docs/01`, `docs/02`, `docs/03`, `docs/05` |
-| Antarmuka ergonomis dan fungsional antar platform | Target sentuh >= 44 px, navigasi sesuai perangkat, uji otomatis 84 pemeriksaan |
+| Antarmuka ergonomis dan fungsional antar platform | Target sentuh >= 44 px, navigasi sesuai perangkat, uji otomatis 89 pemeriksaan |
 | Portofolio desain | `design/` (wireframe, design system, tangkapan layar) |
 | Dokumen pendukung | `docs/01` sampai `docs/06` |
 | Aset struktur kode (prototype frontend) | `frontend/` |

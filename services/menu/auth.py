@@ -7,6 +7,9 @@ dibangun sebagai image Docker yang terpisah.
 - Token pengguna: JWT HS256 yang dibuat dan diperiksa hanya dengan pustaka standar.
 - Peran: 'kasir' dan 'pemilik'.
 - Antar-layanan: header X-Service-Key (rahasia bersama), terpisah dari token pengguna.
+- Identitas pengguna antar-layanan: header X-User (nama pengguna, nama, peran; base64url JSON).
+  X-User HANYA dipercaya bila X-Service-Key sah pada permintaan yang sama, dan selalu divalidasi
+  ulang di sini. Gateway mengosongkan kedua header itu untuk permintaan dari luar.
 
 Logika keputusan (periksa_akses) sengaja dibuat murni, tanpa FastAPI, supaya bisa
 diuji langsung. FastAPI baru diimpor di dibutuhkan().
@@ -16,11 +19,14 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import time
 
 ISSUER = "kasir-warkop-auth"
 PERAN = ("kasir", "pemilik")
 PANJANG_MINIMAL_RAHASIA = 16
+NAMA_PENGGUNA = re.compile(r"^[a-z0-9_.-]{3,30}$")
+HEADER_PENGGUNA_MAKS = 512
 
 _konfig = {"jwt": None, "layanan": None}
 
@@ -61,11 +67,57 @@ def rahasia_jwt() -> str:
     return _konfig["jwt"]
 
 
-def header_layanan() -> dict:
-    """Header untuk pemanggilan antar-layanan (mis. pesanan -> menu)."""
+def header_layanan(pengguna=None) -> dict:
+    """Header untuk pemanggilan antar-layanan (mis. pesanan -> menu).
+
+    pengguna: identitas pengguna yang sedang bertindak (hasil identitas()); bila ada, ikut
+    diteruskan lewat X-User supaya layanan tujuan tahu siapa yang memicu permintaan.
+    """
     if not _konfig["layanan"]:
         raise RuntimeError("SERVICE_KEY belum dimuat")
-    return {"X-Service-Key": _konfig["layanan"]}
+    h = {"X-Service-Key": _konfig["layanan"]}
+    if pengguna:
+        h["X-User"] = buat_header_pengguna(pengguna)
+    return h
+
+
+# ---------- Identitas pengguna antar-layanan (X-User) ----------
+def buat_header_pengguna(pengguna: dict) -> str:
+    if pengguna.get("role") not in PERAN or not isinstance(pengguna.get("sub"), str):
+        raise ValueError("Hanya identitas pengguna (kasir/pemilik) yang boleh diteruskan")
+    isi = {"sub": pengguna["sub"], "nama": pengguna.get("nama") or pengguna["sub"], "role": pengguna["role"]}
+    return _b64e(json.dumps(isi, separators=(",", ":"), sort_keys=True, ensure_ascii=False).encode("utf-8"))
+
+
+def baca_header_pengguna(nilai) -> dict:
+    """Validasi isi X-User. Mengembalikan {'sub','nama','role'} atau melempar AksesDitolak(401)."""
+    gagal = AksesDitolak(401, "Identitas pengguna (X-User) tidak valid")
+    if not isinstance(nilai, str) or not nilai or len(nilai) > HEADER_PENGGUNA_MAKS:
+        raise gagal
+    try:
+        isi = json.loads(_b64d(nilai).decode("utf-8"))
+    except (ValueError, TypeError):
+        raise gagal
+    if not isinstance(isi, dict):
+        raise gagal
+    sub, nama, role = isi.get("sub"), isi.get("nama"), isi.get("role")
+    if not (isinstance(sub, str) and NAMA_PENGGUNA.match(sub)):
+        raise gagal
+    if role not in PERAN:
+        raise gagal
+    if not (isinstance(nama, str) and 1 <= len(nama.strip()) <= 100 and nama.isprintable()):
+        raise gagal
+    return {"sub": sub, "nama": nama.strip(), "role": role}
+
+
+def identitas(klaim: dict):
+    """Pengguna yang bertindak: dari token (pengguna langsung) atau dari X-User (lewat layanan).
+
+    Mengembalikan {'sub','nama','role'}, atau None bila pemanggil layanan tidak membawa X-User.
+    """
+    if klaim.get("role") == "layanan":
+        return klaim.get("pengguna")
+    return {"sub": klaim["sub"], "nama": klaim.get("nama") or klaim["sub"], "role": klaim["role"]}
 
 
 # ---------- JWT HS256 ----------
@@ -124,14 +176,17 @@ def _sama(a: str, b: str) -> bool:
     return hmac.compare_digest(a.encode(), b.encode())
 
 
-def periksa_akses(authorization, kunci_layanan, peran_boleh=(), layanan_boleh=False, sekarang=None) -> dict:
+def periksa_akses(authorization, kunci_layanan, peran_boleh=(), layanan_boleh=False, sekarang=None, x_user=None) -> dict:
     """Putuskan apakah permintaan boleh lanjut. Mengembalikan klaim, atau melempar AksesDitolak.
 
     - Kunci layanan yang benar diterima hanya pada endpoint yang mengizinkan layanan.
     - Selain itu wajib token Bearer yang valid dengan peran yang diizinkan.
+    - X-User (x_user) hanya dibaca pada jalur kunci layanan, dan ditolak (401) bila isinya rusak.
+      Hasilnya ada di klaim['pengguna'] (None bila tidak dikirim).
     """
     if kunci_layanan and layanan_boleh and _konfig["layanan"] and _sama(kunci_layanan, _konfig["layanan"]):
-        return {"sub": "layanan", "nama": "layanan", "role": "layanan"}
+        pengguna = baca_header_pengguna(x_user) if x_user else None
+        return {"sub": "layanan", "nama": "layanan", "role": "layanan", "pengguna": pengguna}
 
     if not authorization:
         raise AksesDitolak(401, "Silakan masuk terlebih dahulu")
@@ -162,9 +217,10 @@ def dibutuhkan(*peran_boleh, layanan=False):
     def dependensi(
         authorization: str | None = Header(default=None),
         x_service_key: str | None = Header(default=None),
+        x_user: str | None = Header(default=None),
     ):
         try:
-            return periksa_akses(authorization, x_service_key, peran_boleh, layanan)
+            return periksa_akses(authorization, x_service_key, peran_boleh, layanan, x_user=x_user)
         except AksesDitolak as e:
             headers = {"WWW-Authenticate": "Bearer"} if e.status == 401 else None
             raise HTTPException(status_code=e.status, detail=e.pesan, headers=headers)

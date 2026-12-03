@@ -107,6 +107,13 @@ class H(BaseHTTPRequestHandler):
                 if not akses(self, "kasir", "pemilik"):
                     return
                 return respon(self, 200, list(reversed(PESANAN)))
+            if p == "/api/tagihan":
+                if not akses(self, "kasir", "pemilik"):
+                    return
+                q = parse_qs(urlparse(self.path).query)
+                lunas = [t for t in TAGIHAN.values() if t["status"] == q.get("status", [t["status"]])[0]]
+                lunas.sort(key=lambda t: t.get("waktu_bayar") or "", reverse=True)
+                return respon(self, 200, lunas[: int(q.get("limit", ["50"])[0])])
             if p == "/api/tagihan/laporan":
                 if not akses(self, "kasir", "pemilik"):
                     return
@@ -143,7 +150,8 @@ class H(BaseHTTPRequestHandler):
                 token = auth.buat_token({"sub": u["username"], "nama": u["nama"], "role": u["role"]}, RAHASIA, detik)
                 return respon(self, 200, {"access_token": token, "token_type": "bearer", "expires_in": detik,
                                           "user": {"username": u["username"], "nama": u["nama"], "role": u["role"]}})
-            if not akses(self, "kasir", "pemilik"):
+            klaim = akses(self, "kasir", "pemilik")
+            if not klaim:
                 return
             if p == "/api/pesanan":
                 baris, total = [], 0
@@ -160,7 +168,9 @@ class H(BaseHTTPRequestHandler):
                     total += m["harga"] * it["jumlah"]
                 o = {"id": len(PESANAN) + 1, "nama_pelanggan": d.get("nama_pelanggan") or "Pelanggan",
                      "meja": d.get("meja"), "total": total, "status": "MENUNGGU_PEMBAYARAN",
-                     "dibuat": datetime.now().isoformat(), "item": baris}
+                     "dibuat": datetime.now().isoformat(), "item": baris,
+                     "dibuat_oleh": klaim["sub"], "dibuat_oleh_nama": klaim["nama"],
+                     "dibayar_oleh": None, "dibayar_oleh_nama": None}
                 PESANAN.append(o)
                 TAGIHAN[o["id"]] = {"pesanan_id": o["id"], "jumlah": total, "status": "BELUM_BAYAR"}
                 return respon(self, 201, o)
@@ -181,12 +191,15 @@ class H(BaseHTTPRequestHandler):
                 dibayar = d.get("jumlah_bayar") or t["jumlah"]
                 if dibayar < t["jumlah"]:
                     return respon(self, 400, {"detail": "Uang kurang"})
-                t.update(status="LUNAS", dibayar=dibayar, kembalian=dibayar - t["jumlah"], metode=d.get("metode"))
+                t.update(status="LUNAS", dibayar=dibayar, kembalian=dibayar - t["jumlah"], metode=d.get("metode"),
+                         dibayar_oleh=klaim["sub"], dibayar_oleh_nama=klaim["nama"],
+                         waktu_bayar=datetime.now(WIB).isoformat(timespec="seconds"))
                 PAY.execute("INSERT INTO tagihan (pesanan_id, jumlah, status, metode, dibayar, kembalian, dibuat, waktu_bayar) "
                             "VALUES (?,?,?,?,?,?,?,?)", (pid, t["jumlah"], "LUNAS", d.get("metode") or "TUNAI", dibayar,
                                                          dibayar - t["jumlah"], datetime.now(WIB).isoformat(timespec="seconds"),
                                                          datetime.now(WIB).isoformat(timespec="seconds")))
                 PESANAN[pid - 1]["status"] = "DIBAYAR"
+                PESANAN[pid - 1].update(dibayar_oleh=klaim["sub"], dibayar_oleh_nama=klaim["nama"])
                 return respon(self, 200, t)
         respon(self, 404, {"detail": "tidak ada"})
 

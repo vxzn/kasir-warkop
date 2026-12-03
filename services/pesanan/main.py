@@ -51,7 +51,11 @@ def init_db():
                 meja TEXT,
                 total INTEGER NOT NULL,
                 status TEXT NOT NULL DEFAULT 'MENUNGGU_PEMBAYARAN',
-                dibuat TEXT NOT NULL
+                dibuat TEXT NOT NULL,
+                dibuat_oleh TEXT,
+                dibuat_oleh_nama TEXT,
+                dibayar_oleh TEXT,
+                dibayar_oleh_nama TEXT
             );
             CREATE TABLE IF NOT EXISTS item_pesanan (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -63,6 +67,11 @@ def init_db():
             );
             """
         )
+        # Database lama (sebelum ada pencatatan kasir) ditambah kolomnya tanpa menghapus data.
+        ada = {r["name"] for r in conn.execute("PRAGMA table_info(pesanan)")}
+        for kolom in ("dibuat_oleh", "dibuat_oleh_nama", "dibayar_oleh", "dibayar_oleh_nama"):
+            if kolom not in ada:
+                conn.execute(f"ALTER TABLE pesanan ADD COLUMN {kolom} TEXT")
 
 
 init_db()
@@ -100,9 +109,9 @@ def _ambil(conn, pesanan_id: int):
     return hasil
 
 
-def _pulihkan_stok(item: list[tuple[int, int]]):
+def _pulihkan_stok(item: list[tuple[int, int]], headers: dict):
     """Kembalikan stok ke Layanan Menu (best effort)."""
-    with httpx.Client(timeout=5, headers=auth.header_layanan()) as client:
+    with httpx.Client(timeout=5, headers=headers) as client:
         for menu_id, jumlah in item:
             try:
                 client.post(f"{MENU_URL}/menu/{menu_id}/stok", json={"delta": jumlah})
@@ -110,9 +119,9 @@ def _pulihkan_stok(item: list[tuple[int, int]]):
                 pass
 
 
-def _gagalkan(dipotong: list[tuple[int, int]], pesanan_id: int | None):
+def _gagalkan(dipotong: list[tuple[int, int]], pesanan_id: int | None, headers: dict):
     """Batalkan efek pesanan yang gagal dibuat: stok kembali, data dihapus."""
-    _pulihkan_stok(dipotong)
+    _pulihkan_stok(dipotong, headers)
     if pesanan_id is not None:
         with db() as conn:
             conn.execute("DELETE FROM item_pesanan WHERE pesanan_id = ?", (pesanan_id,))
@@ -126,13 +135,15 @@ def health():
 
 # Aturan akses: kasir dan pemilik mengelola pesanan. Status DIBAYAR hanya boleh diatur
 # oleh layanan pembayaran (lihat ubah_status), supaya pesanan tidak bisa "dilunasi" tanpa bayar.
-@app.post("/pesanan", status_code=201, dependencies=[Depends(auth.dibutuhkan("kasir", "pemilik"))])
-def buat_pesanan(data: PesananBaru):
+@app.post("/pesanan", status_code=201)
+def buat_pesanan(data: PesananBaru, klaim: dict = Depends(auth.dibutuhkan("kasir", "pemilik"))):
+    pengguna = auth.identitas(klaim)
+    # Panggilan antar-layanan memakai kunci layanan; X-User meneruskan siapa kasir yang memicunya.
+    headers = auth.header_layanan(pengguna)
     dipotong: list[tuple[int, int]] = []
     pesanan_id = None
     try:
-        # Panggilan antar-layanan memakai kunci layanan, bukan token pengguna.
-        with httpx.Client(timeout=5, headers=auth.header_layanan()) as client:
+        with httpx.Client(timeout=5, headers=headers) as client:
             baris = []
             for it in data.item:
                 r = client.get(f"{MENU_URL}/menu/{it.menu_id}")
@@ -154,13 +165,15 @@ def buat_pesanan(data: PesananBaru):
             total = sum(harga * jumlah for _, _, harga, jumlah in baris)
             with db() as conn:
                 cur = conn.execute(
-                    "INSERT INTO pesanan (nama_pelanggan, meja, total, status, dibuat) "
-                    "VALUES (?, ?, ?, 'MENUNGGU_PEMBAYARAN', ?)",
+                    "INSERT INTO pesanan (nama_pelanggan, meja, total, status, dibuat, dibuat_oleh, dibuat_oleh_nama) "
+                    "VALUES (?, ?, ?, 'MENUNGGU_PEMBAYARAN', ?, ?, ?)",
                     (
                         data.nama_pelanggan,
                         data.meja,
                         total,
                         datetime.now(WIB).isoformat(timespec="seconds"),
+                        pengguna["sub"],
+                        pengguna["nama"],
                     ),
                 )
                 pesanan_id = cur.lastrowid
@@ -176,10 +189,10 @@ def buat_pesanan(data: PesananBaru):
             )
             r.raise_for_status()
     except HTTPException:
-        _gagalkan(dipotong, pesanan_id)
+        _gagalkan(dipotong, pesanan_id, headers)
         raise
     except httpx.HTTPError:
-        _gagalkan(dipotong, pesanan_id)
+        _gagalkan(dipotong, pesanan_id, headers)
         raise HTTPException(502, "Layanan menu/pembayaran tidak dapat dihubungi")
 
     with db() as conn:
@@ -218,6 +231,10 @@ def ubah_status(
 ):
     """Dipakai Layanan Pembayaran (-> DIBAYAR) dan tombol 'Selesai' di kasir."""
     dari_layanan = klaim["role"] == "layanan"
+    penerima = auth.identitas(klaim) if data.status == "DIBAYAR" else None
+    if data.status == "DIBAYAR" and dari_layanan and penerima is None:
+        # Tanpa identitas kita tidak akan tahu siapa yang menerima pembayaran.
+        raise HTTPException(400, "Identitas penerima pembayaran (X-User) wajib disertakan")
     if data.status == "DIBAYAR" and not dari_layanan:
         raise HTTPException(403, "Status DIBAYAR hanya boleh diatur oleh layanan pembayaran")
     if data.status == "SELESAI" and dari_layanan:
@@ -230,18 +247,26 @@ def ubah_status(
             raise HTTPException(
                 409, f"Pesanan berstatus {p['status']}, tidak bisa diubah ke {data.status}"
             )
-        cur = conn.execute(
-            "UPDATE pesanan SET status = ? WHERE id = ? AND status = ?",
-            (data.status, pesanan_id, p["status"]),
-        )
+        if penerima is not None:
+            cur = conn.execute(
+                "UPDATE pesanan SET status = ?, dibayar_oleh = ?, dibayar_oleh_nama = ? "
+                "WHERE id = ? AND status = ?",
+                (data.status, penerima["sub"], penerima["nama"], pesanan_id, p["status"]),
+            )
+        else:
+            cur = conn.execute(
+                "UPDATE pesanan SET status = ? WHERE id = ? AND status = ?",
+                (data.status, pesanan_id, p["status"]),
+            )
         if cur.rowcount == 0:
             raise HTTPException(409, "Status pesanan baru saja berubah, coba lagi")
         return _ambil(conn, pesanan_id)
 
 
-@app.post("/pesanan/{pesanan_id}/batal", dependencies=[Depends(auth.dibutuhkan("kasir", "pemilik"))])
-def batalkan_pesanan(pesanan_id: int):
+@app.post("/pesanan/{pesanan_id}/batal")
+def batalkan_pesanan(pesanan_id: int, klaim: dict = Depends(auth.dibutuhkan("kasir", "pemilik"))):
     """Batalkan pesanan yang belum dibayar: stok dikembalikan, tagihan dibatalkan."""
+    headers = auth.header_layanan(auth.identitas(klaim))
     with db() as conn:
         p = _ambil(conn, pesanan_id)
         if p is None:
@@ -256,11 +281,11 @@ def batalkan_pesanan(pesanan_id: int):
                 409, f"Pesanan berstatus {p['status']}, hanya pesanan yang belum dibayar bisa dibatalkan"
             )
 
-    _pulihkan_stok([(i["menu_id"], i["jumlah"]) for i in p["item"]])
+    _pulihkan_stok([(i["menu_id"], i["jumlah"]) for i in p["item"]], headers)
     try:
         httpx.post(
             f"{PEMBAYARAN_URL}/tagihan/{pesanan_id}/batal",
-            headers=auth.header_layanan(),
+            headers=headers,
             timeout=5,
         )
     except httpx.HTTPError:
