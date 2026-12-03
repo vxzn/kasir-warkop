@@ -2,5 +2,7 @@ __pycache__/
 *.pyc
 *.db
 .env
+.env.*
+!.env.example
 .venv/
 .DS_Store
