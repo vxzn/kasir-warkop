@@ -11,6 +11,9 @@ x-cek-sehat: &cek-sehat
   timeout: 3s
   retries: 10
 
+# Docker menangkap stdout/stderr setiap container dan memisahkan log berdasarkan nama service.
+# Contoh: `docker compose logs --tail 100 auth` atau `docker compose logs -f` untuk semua service.
+# Ini bukan file audit aplikasi atau sistem log terpusat.
 services:
   auth:
     build: ./services/auth

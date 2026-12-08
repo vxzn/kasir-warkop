@@ -71,3 +71,7 @@ Kasir. Persona adalah hipotesis awal; panduan wawancara untuk memvalidasinya ada
 - [ ] Sudah mencoba skenario demo satu kali penuh
 - [ ] Bagian hasil uji pengguna di `docs/05` terisi atau dinyatakan belum
 - [ ] Tahu jawaban untuk pertanyaan di bagian 4
+
+## 6. Catatan demo: log setiap service
+
+Setiap service berjalan di container terpisah. Docker menangkap keluaran `stdout/stderr` dan menyediakan log per service. Saat presentasi, tunjukkan misalnya `docker compose logs --tail 50 auth`, lalu `docker compose logs -f menu`; `docker compose logs -f --tail 100` menampilkan semua service. Jelaskan bahwa ini log container, bukan file audit khusus aplikasi atau dashboard log terpusat.
