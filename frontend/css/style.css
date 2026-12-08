@@ -1,20 +1,20 @@
-/* Kasir Warkop - design tokens dan gaya.
+/* Warkop Londho - design tokens dan gaya.
    Rasio kontras semua pasangan warna teks dicek di scripts/cek_kontras.py. */
 :root {
-  --bg: #f7f1e8;
+  --bg: #eff6ff;
   --surface: #ffffff;
-  --kartu: #fffaf4;
-  --ink: #2b1d14;
-  --muted: #5f5045;
-  --brand: #6f4e37;
-  --brand-dark: #55392a;
-  --line: #d9c9b8;
-  --line-strong: #8c7a6a;
+  --kartu: #f5faff;
+  --ink: #172b42;
+  --muted: #4b6178;
+  --brand: #1e5d91;
+  --brand-dark: #17466f;
+  --line: #c9d9e8;
+  --line-strong: #647e97;
   --ok: #1f6b2a;
   --warn: #8a5200;
   --bad: #a8201a;
   --done: #4a5560;
-  --focus: #0b57d0;
+  --focus: #155eef;
 
   --radius: 12px;
   --gap: 16px;
@@ -50,6 +50,7 @@ h2 { font-size: 18px; }
   color: #fff;
   padding: calc(12px + env(safe-area-inset-top)) 20px 12px;
   display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 16px;
+  box-shadow: 0 2px 12px rgba(23, 58, 91, .16);
 }
 .topbar h1 { font-size: 20px; }
 .laporan { margin: 0; font-size: 14px; }
@@ -117,6 +118,7 @@ body[data-tab="rekap"] .area-orders { display: none; }
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 14px;
+  box-shadow: 0 5px 20px rgba(30, 75, 120, .06);
 }
 .judul-baris { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
 .judul-baris h2 { margin: 0; }
@@ -138,6 +140,16 @@ input, select {
 .cari label { margin: 0; }
 .isian { display: grid; grid-template-columns: 1fr 100px; gap: 10px; }
 .isian label { margin-top: 0; }
+.form-menu-baru {
+  margin: 0 0 14px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--kartu);
+}
+.form-menu-baru h3 { margin: 0 0 8px; font-size: 16px; }
+.form-menu-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.form-menu-grid label { margin-top: 0; }
 
 /* ---------- Tombol ---------- */
 .btn {
@@ -197,9 +209,14 @@ input, select {
   font: inherit;
   cursor: pointer;
 }
-.item:hover:not(:disabled) { border-color: var(--brand); background: #FFF0DD; }
+.item:hover:not(:disabled) {
+  border-color: var(--brand);
+  background: #eaf4fd;
+  box-shadow: 0 4px 12px rgba(30, 75, 120, .12);
+  transform: translateY(-2px);
+}
 .item:active:not(:disabled) { transform: scale(.98); }
-.item:disabled { opacity: .6; cursor: not-allowed; background: #EFE8E0; }
+.item:disabled { opacity: .6; cursor: not-allowed; background: #e8eef5; }
 .item .kat { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 .item .nama { font-weight: 700; }
 .item .harga { font-weight: 600; }

@@ -1,23 +1,23 @@
-"""Hitung rasio kontras warna (rumus WCAG 2.x) untuk token warna Kasir Warkop.
+"""Hitung rasio kontras warna (rumus WCAG 2.x) untuk token warna Warkop Londho.
 
 Jalankan:  python scripts/kontras.py
 Teks normal harus >= 4.5 : 1, komponen antarmuka/ikon >= 3 : 1.
 """
 
 TOKEN = {
-    "bg": "#f7f1e8",
+    "bg": "#eff6ff",
     "surface": "#ffffff",
-    "kartu": "#fffaf4",
-    "ink": "#2b1d14",
-    "muted": "#5f5045",
-    "brand": "#6f4e37",
-    "brand-dark": "#55392a",
-    "line-strong": "#8c7a6a",
+    "kartu": "#f5faff",
+    "ink": "#172b42",
+    "muted": "#4b6178",
+    "brand": "#1e5d91",
+    "brand-dark": "#17466f",
+    "line-strong": "#647e97",
     "ok": "#1f6b2a",
     "warn": "#8a5200",
     "bad": "#a8201a",
     "done": "#4a5560",
-    "focus": "#0b57d0",
+    "focus": "#155eef",
     "putih": "#ffffff",
     "galat-bg": "#fdeceb",
 }
@@ -32,7 +32,7 @@ PASANGAN = [
     ("Teks sekunder di kartu menu", "muted", "kartu", 4.5),
     ("Teks putih di tombol utama", "putih", "brand", 4.5),
     ("Teks putih di tombol utama (hover)", "putih", "brand-dark", 4.5),
-    ("Teks tombol sekunder (cokelat di putih)", "brand", "surface", 4.5),
+    ("Teks tombol sekunder (biru di putih)", "brand", "surface", 4.5),
     ("Teks tombol batal (merah di putih)", "bad", "surface", 4.5),
     ("Lencana: Dibayar (putih di hijau)", "putih", "ok", 4.5),
     ("Lencana: Menunggu (putih di oranye tua)", "putih", "warn", 4.5),
@@ -41,7 +41,7 @@ PASANGAN = [
     ("Pesan galat masuk (merah di merah muda)", "bad", "galat-bg", 4.5),
     ("Naik/turun di panel putih (hijau)", "ok", "surface", 4.5),
     ("Teks putih di header (halaman Rekap, Keluar)", "putih", "brand", 4.5),
-    ("Chip header terpilih (cokelat di putih)", "brand", "putih", 4.5),
+    ("Chip header terpilih (biru di putih)", "brand", "putih", 4.5),
     ("Garis tepi kolom isian di panel putih", "line-strong", "surface", 3.0),
     ("Cincin fokus di panel putih", "focus", "surface", 3.0),
     ("Cincin fokus di latar halaman", "focus", "bg", 3.0),

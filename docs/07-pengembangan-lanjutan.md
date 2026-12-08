@@ -13,7 +13,7 @@ Permintaan dosen setelah presentasi:
 | Bentuk kredensial | **JWT HS256** (header `Authorization: Bearer`), dibuat dengan pustaka standar Python | Tanpa dependensi tambahan; modul kecil yang bisa diuji penuh |
 | Siapa memeriksa token? | **Setiap layanan** memeriksa sendiri tanda tangannya (`auth.py`, salinan identik) | Menu/pesanan/pembayaran tetap jalan walau layanan auth mati; tidak ada panggilan jaringan tambahan |
 | Kata sandi | PBKDF2-HMAC-SHA256, 200.000 iterasi, garam acak per akun | Sandi asli tidak pernah disimpan |
-| Peran | `kasir` dan `pemilik` (RBAC) | Rekap berisi data keuangan, hanya pemilik |
+| Peran | `kasir` dan `pemilik` (RBAC) | Kasir dan pemilik dapat melihat rekap penjualan |
 | Panggilan antar-layanan | Header rahasia `X-Service-Key`; gateway **mengosongkannya** untuk permintaan dari luar | Pesanan->Menu/Pembayaran dan Pembayaran->Pesanan tetap bisa jalan tanpa token pengguna, tetapi klien luar tidak bisa meniru |
 | Brute force | 5 gagal dalam 5 menit -> blokir 60 detik per (nama pengguna, IP), HTTP 429 | Menekan tebak-tebakan sandi |
 
@@ -29,7 +29,7 @@ Permintaan dosen setelah presentasi:
 | Ubah status ke DIBAYAR | tidak | tidak | ya |
 | Bayar, laporan hari ini | ya | ya | tidak |
 | Buat/batalkan tagihan | tidak | tidak | ya |
-| **Rekap penjualan** | tidak (403) | ya | tidak |
+| **Rekap penjualan** | ya | ya | tidak |
 | Kelola akun | tidak | ya | tidak |
 
 Tanpa token: 401. Token benar tetapi peran tidak berhak: 403.
@@ -39,7 +39,7 @@ Tanpa token: 401. Token benar tetapi peran tidak berhak: 403.
 - Pesan galat jelas dan netral ("Nama pengguna atau kata sandi salah", tanpa membocorkan mana yang salah), `role="alert"` untuk pembaca layar, tombol Tampilkan/Sembunyikan sandi, fokus awal di kolom nama pengguna.
 - Header menampilkan nama dan peran, serta tombol **Keluar** (dengan konfirmasi karena keranjang dikosongkan).
 - Token di `sessionStorage`; sesi bertahan saat muat ulang, hilang saat tab ditutup. Jika server menjawab 401 (token kedaluwarsa/rusak), pengguna dikembalikan ke login dengan pesan "Sesi berakhir".
-- Antarmuka menyesuaikan peran: kasir tidak melihat tab/tombol Rekap (dan walau memanggil API langsung tetap 403).
+- Antarmuka menampilkan tab/tombol Rekap bagi kasir dan pemilik; pengelolaan menu dan akun tetap khusus pemilik.
 
 ### Rahasia di `.env`, bukan di repository
 - `docker-compose.yml` hanya berisi rujukan `${JWT_SECRET:?...}`, `${SERVICE_KEY:?...}`, `${PEMILIK_PASSWORD:?...}`, `${KASIR_PASSWORD:?...}`. Tanpa nilai bawaan dan tanpa nilai sungguhan; bila `.env` belum ada, `docker compose` berhenti dengan pesan yang menunjuk `python scripts/buat_env.py`.
@@ -67,7 +67,7 @@ Aturan keamanan `X-User`:
 
 ## 2. Rekap penjualan
 
-`GET /api/tagihan/rekap?periode=harian|mingguan|bulanan&tanggal=YYYY-MM-DD` (pemilik), dilayani **layanan pembayaran** karena data pembayaran ada di sana.
+`GET /api/tagihan/rekap?periode=harian|mingguan|bulanan&tanggal=YYYY-MM-DD` (kasir dan pemilik), dilayani **layanan pembayaran** karena data pembayaran ada di sana.
 
 - **Harian**: satu tanggal, rincian per jam (24 baris).
 - **Mingguan**: Senin-Minggu pada pekan yang memuat tanggal acuan, rincian per hari (7 baris).
@@ -86,9 +86,9 @@ UI Rekap: pilihan periode, panah geser periode + pemilih tanggal + "Hari ini" (t
 | `scripts/cek_tanpa_rahasia.py` | lolos | Compose dan `.env.example` bebas rahasia, `.env` diabaikan git |
 | `scripts/cek_modul_sama.py` | lolos | `auth.py` identik di 4 layanan |
 | `scripts/cek_proteksi_route.py` | 25 endpoint lolos | Analisis AST: tiap endpoint punya aturan akses atau memang publik |
-| `scripts/uji_antarmuka/uji_ui.py` (Playwright) | 89/89 lolos | Login, peran, rekap, nama kasir di pesanan dan riwayat, keluar, token rusak, blokir login, 3 ukuran layar |
+| `scripts/uji_antarmuka/uji_ui.py` (Playwright) | 96/96 lolos | Login, akses kasir/pemilik ke rekap harian/mingguan/bulanan, nama kasir di pesanan dan riwayat, keluar, token rusak, blokir login, 3 ukuran layar |
 | `docker compose config` | valid | |
-| `scripts/smoke_test.py` | **belum dijalankan di lingkungan pengembangan** | Perlu Docker; dijalankan di CI dan oleh Anda lewat `TUTORIAL.md` |
+| `scripts/smoke_test.py` | lolos | Uji integrasi Docker: autentikasi, akses rekap untuk kasir, alur pesanan/pembayaran, identitas X-User, dan rekap |
 
 Server tiruan untuk uji UI memakai modul **asli** `auth.py`, `pengguna.py`, `pembatas.py`, `rekap.py`, dan `contoh_data.py`, tetapi bukan FastAPI, `main.py` layanan, atau Nginx. Artinya kabel FastAPI (dependency, urutan rute) dan `nginx.conf` baru terbukti secara statis dan lewat `docker compose config`; bukti penuhnya adalah `smoke_test.py` hijau setelah `docker compose up`.
 

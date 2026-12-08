@@ -19,7 +19,7 @@ WIB = timezone(timedelta(hours=7))
 
 auth.muat_konfigurasi()  # gagal sejak awal bila JWT_SECRET / SERVICE_KEY belum diatur
 
-app = FastAPI(title="Layanan Pesanan - Kasir Warkop")
+app = FastAPI(title="Layanan Pesanan - Warkop Londho")
 
 # Status yang boleh dituju dari status sekarang.
 TRANSISI = {

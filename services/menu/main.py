@@ -12,7 +12,7 @@ DB_PATH = os.getenv("DB_PATH", "menu.db")
 
 auth.muat_konfigurasi()  # gagal sejak awal bila JWT_SECRET / SERVICE_KEY belum diatur
 
-app = FastAPI(title="Layanan Menu - Kasir Warkop")
+app = FastAPI(title="Layanan Menu - Warkop Londho")
 
 # Data awal, hanya dimasukkan kalau tabel masih kosong.
 SEED = [

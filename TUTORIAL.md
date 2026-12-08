@@ -1,4 +1,4 @@
-# Tutorial: Menjalankan Kasir Warkop
+# Tutorial: Menjalankan Kasir Warkop Londho
 
 Panduan ini ditulis untuk **Windows + PowerShell** (VS Code). Pengguna Linux/Mac cukup mengganti `python` dengan `python3`.
 
@@ -65,15 +65,15 @@ Browser ke **http://localhost:8080**. Masuk dengan sandi yang tercetak oleh `bua
 4. Ketuk **Selesai** setelah pesanan disajikan.
 5. Coba **Batalkan** pada pesanan yang belum dibayar. Stok akan kembali.
 6. Lihat pendapatan hari ini di bagian atas. Di kartu pesanan tertulis **Dibuat oleh** dan **Dibayar ke** nama kasir yang bertugas.
-7. Ketuk **Keluar**, lalu masuk sebagai **kasir1**: tab/tombol **Rekap** tidak ada.
-8. Masuk sebagai **pemilik**, buka **Rekap**: pilih Harian / Mingguan / Bulanan, geser periode dengan panah, bandingkan dengan periode sebelumnya, dan buka tabel rincian.
+7. Ketuk **Keluar**, lalu masuk sebagai **kasir1**: buka **Rekap**, pilih Harian / Mingguan / Bulanan, dan periksa riwayat pembayaran serta nama kasir penerima.
+8. Masuk sebagai **pemilik** untuk memastikan Rekap tersedia. Untuk menambah menu, pilih **Kasir** jika sedang di halaman Rekap, tekan **Tambah menu**, isi nama, kategori, harga, dan stok awal, lalu tekan **Simpan menu**.
 
 ### 8. Uji otomatis (opsional)
 Setelah aplikasi hidup, di terminal yang sama:
 ```powershell
 python scripts/smoke_test.py
 ```
-Kalau semua baris diawali `ok` dan berakhir "Semua pengujian lolos", keempat layanan terintegrasi dan autentikasinya bekerja (tanpa token 401, kasir ke rekap 403). Skrip ini membaca sandi dari `.env` otomatis. Ia juga memeriksa bahwa nama kasir tercatat di pesanan dan tagihan, dan bahwa header `X-User` palsu dari klien diabaikan.
+Kalau semua baris diawali `ok` dan berakhir "Semua pengujian lolos", keempat layanan terintegrasi dan autentikasinya bekerja (tanpa token 401, akses kasir ke rekap berhasil). Skrip ini membaca sandi dari `.env` otomatis. Ia juga memeriksa bahwa nama kasir tercatat di pesanan dan tagihan, dan bahwa header `X-User` palsu dari klien diabaikan.
 
 Uji unit tanpa Docker:
 ```powershell

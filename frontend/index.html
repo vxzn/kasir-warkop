@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Kasir Warkop</title>
-<meta name="description" content="Kasir warung kopi: pesan, bayar, dan pantau pesanan dari HP, tablet, atau komputer.">
-<meta name="theme-color" content="#6F4E37">
+<title>Kasir Warkop Londho</title>
+<meta name="description" content="Aplikasi kasir Warkop Londho untuk mengelola menu, pesanan, pembayaran, dan rekap penjualan.">
+<meta name="theme-color" content="#1e5d91">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -15,9 +15,9 @@
 <a class="skip" id="skip" href="#login-user">Langsung ke formulir masuk</a>
 
 <header class="topbar">
-  <h1><span aria-hidden="true">&#9749;</span> Kasir Warkop</h1>
+  <h1><span aria-hidden="true">&#9749;</span> Warkop Londho</h1>
 
-  <!-- Pindah halaman (tablet/desktop, hanya pemilik). Di HP memakai navigasi bawah. -->
+  <!-- Pindah halaman (tablet/desktop). Di HP memakai navigasi bawah. -->
   <nav id="halaman" class="halaman" aria-label="Halaman" hidden>
     <button type="button" class="chip" data-halaman="kasir" aria-pressed="true">Kasir</button>
     <button type="button" class="chip" data-halaman="rekap" aria-pressed="false">Rekap</button>
@@ -62,7 +62,36 @@
 <main id="aplikasi" class="layout" hidden>
   <!-- MENU -->
   <section id="sec-menu" class="panel area-menu" aria-labelledby="h-menu">
-    <h2 id="h-menu" tabindex="-1">Menu</h2>
+    <div class="judul-baris">
+      <h2 id="h-menu" tabindex="-1">Menu</h2>
+      <button type="button" id="menu-baru-buka" class="btn kecil" hidden>Tambah menu</button>
+    </div>
+    <form id="form-menu-baru" class="form-menu-baru" hidden>
+      <h3>Tambah menu baru</h3>
+      <div class="form-menu-grid">
+        <div>
+          <label for="menu-nama">Nama menu</label>
+          <input id="menu-nama" name="nama" maxlength="80" autocomplete="off" required>
+        </div>
+        <div>
+          <label for="menu-kategori">Kategori</label>
+          <input id="menu-kategori" name="kategori" maxlength="40" value="Lainnya" required>
+        </div>
+        <div>
+          <label for="menu-harga">Harga (Rp)</label>
+          <input id="menu-harga" name="harga" type="number" inputmode="numeric" min="1" step="1" required>
+        </div>
+        <div>
+          <label for="menu-stok">Stok awal</label>
+          <input id="menu-stok" name="stok" type="number" inputmode="numeric" min="0" step="1" value="0" required>
+        </div>
+      </div>
+      <p id="menu-baru-galat" class="galat" role="alert" hidden></p>
+      <div class="aksi">
+        <button type="button" id="menu-baru-batal" class="btn alt">Batal</button>
+        <button type="submit" id="menu-baru-simpan" class="btn">Simpan menu</button>
+      </div>
+    </form>
     <div class="cari">
       <label for="cari" class="sr">Cari menu</label>
       <input id="cari" type="search" placeholder="Cari menu, mis. kopi" autocomplete="off">
@@ -105,7 +134,7 @@
     <div id="pesanan" aria-live="polite"></div>
   </section>
 
-  <!-- REKAP PENJUALAN (hanya pemilik) -->
+  <!-- REKAP PENJUALAN -->
   <section id="sec-rekap" class="panel area-rekap" aria-labelledby="h-rekap" hidden>
     <div class="judul-baris">
       <h2 id="h-rekap" tabindex="-1">Rekap Penjualan</h2>

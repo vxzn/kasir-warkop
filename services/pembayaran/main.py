@@ -21,7 +21,7 @@ WIB = timezone(timedelta(hours=7))
 
 auth.muat_konfigurasi()  # gagal sejak awal bila JWT_SECRET / SERVICE_KEY belum diatur
 
-app = FastAPI(title="Layanan Pembayaran - Kasir Warkop")
+app = FastAPI(title="Layanan Pembayaran - Warkop Londho")
 
 
 def sekarang() -> datetime:
@@ -96,8 +96,7 @@ def health():
 
 
 # Aturan akses: tagihan dibuat dan dibatalkan hanya oleh layanan pesanan (bukan oleh pengguna
-# langsung). Kasir dan pemilik boleh melihat tagihan dan menerima pembayaran. Rekap penjualan
-# berisi data keuangan, jadi hanya untuk pemilik.
+# langsung). Kasir dan pemilik boleh melihat tagihan, menerima pembayaran, dan melihat rekap.
 @app.post("/tagihan", status_code=201, dependencies=[Depends(auth.dibutuhkan(layanan=True))])
 def buat_tagihan(data: TagihanBaru):
     with db() as conn:
@@ -150,7 +149,7 @@ def laporan_hari_ini():
     }
 
 
-@app.get("/tagihan/rekap", dependencies=[Depends(auth.dibutuhkan("pemilik"))])
+@app.get("/tagihan/rekap", dependencies=[Depends(auth.dibutuhkan("kasir", "pemilik"))])
 def rekap_penjualan(
     periode: Literal["harian", "mingguan", "bulanan"] = "harian",
     tanggal: str | None = None,

@@ -23,9 +23,11 @@ Durasi saran: 8-10 menit + tanya jawab. Siapkan dua tab browser: aplikasi (`http
 4. **Buat pesanan:** isi nama dan meja, *Buat Pesanan*. Tunjukkan status "Menunggu bayar" dan stok yang berkurang.
 5. **Bayar:** *Bayar*, ketik uang kurang untuk memperlihatkan peringatan, lalu ketuk *Rp 50.000* untuk memperlihatkan kembalian langsung.
 6. **Integrasi:** buka tab *Semua*, perlihatkan status berubah "Sudah dibayar" dan laporan "Hari ini" bertambah. Jelaskan: pembayaran memberi tahu layanan pesanan secara otomatis.
-7. **Memaafkan kesalahan:** buat pesanan lagi, klik *Batalkan*; tunjukkan fokus awal pada *Kembali*, lalu konfirmasi dan perlihatkan stok kembali.
-8. **Keyboard:** tekan Tab untuk memperlihatkan cincin fokus.
-9. **Cadangan bila demo gagal:** tampilkan tangkapan layar di `design/screenshots/`.
+7. **Identitas kasir:** tunjukkan nama pembuat dan penerima pembayaran pada detail pesanan.
+8. **Rekap:** buka tab *Rekap* sebagai kasir, pilih Harian / Mingguan / Bulanan, lalu tunjukkan nama penerima pada riwayat tagihan. Fitur ini juga tersedia untuk pemilik.
+9. **Memaafkan kesalahan:** buat pesanan lagi, klik *Batalkan*; tunjukkan fokus awal pada *Kembali*, lalu konfirmasi dan perlihatkan stok kembali.
+10. **Keyboard:** tekan Tab untuk memperlihatkan cincin fokus.
+11. **Cadangan bila demo gagal:** tampilkan tangkapan layar di `design/screenshots/`.
 
 Sebelum presentasi: `docker compose down -v` lalu `docker compose up -d --build` agar data mulai bersih.
 

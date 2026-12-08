@@ -121,7 +121,7 @@ class H(BaseHTTPRequestHandler):
                 return respon(self, 200, {"tanggal": "x", "jumlah_transaksi": len(lunas),
                                           "total_pendapatan": sum(t["jumlah"] for t in lunas)})
             if p == "/api/tagihan/rekap":
-                if not akses(self, "pemilik"):
+                if not akses(self, "kasir", "pemilik"):
                     return
                 q = parse_qs(urlparse(self.path).query)
                 periode = q.get("periode", ["harian"])[0]
@@ -150,6 +150,22 @@ class H(BaseHTTPRequestHandler):
                 token = auth.buat_token({"sub": u["username"], "nama": u["nama"], "role": u["role"]}, RAHASIA, detik)
                 return respon(self, 200, {"access_token": token, "token_type": "bearer", "expires_in": detik,
                                           "user": {"username": u["username"], "nama": u["nama"], "role": u["role"]}})
+            if p == "/api/menu":
+                if not akses(self, "pemilik"):
+                    return
+                nama = str(d.get("nama", "")).strip()
+                kategori = str(d.get("kategori", "Lainnya")).strip()
+                try:
+                    harga = int(d.get("harga", 0))
+                    stok = int(d.get("stok", 0))
+                except (TypeError, ValueError):
+                    return respon(self, 422, {"detail": "Harga dan stok harus berupa angka"})
+                if not nama or not kategori or harga <= 0 or stok < 0:
+                    return respon(self, 422, {"detail": "Nama, kategori, harga, atau stok tidak valid"})
+                item_baru = {"id": max((m["id"] for m in MENU), default=0) + 1,
+                             "nama": nama, "kategori": kategori, "harga": harga, "stok": stok}
+                MENU.append(item_baru)
+                return respon(self, 201, item_baru)
             klaim = akses(self, "kasir", "pemilik")
             if not klaim:
                 return

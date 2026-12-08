@@ -44,6 +44,11 @@ with sync_playwright() as pw:
     page.on("console", lambda m: galat.append(m.text) if m.type == "error" and "401" not in m.text else None)
     page.on("pageerror", lambda e: galat.append(str(e)))
     page.goto(BASE)
+    cek(page.title() == "Kasir Warkop Londho", "judul tab memakai nama Warkop Londho")
+    cek("Warkop Londho" in page.locator(".topbar h1").inner_text(), "nama Warkop Londho tampil di header")
+    manifest = page.evaluate("async () => await (await fetch('/manifest.json')).json()")
+    cek(manifest["name"] == "Kasir Warkop Londho" and manifest["short_name"] == "Warkop Londho",
+        "nama aplikasi terpasang memakai branding Warkop Londho")
 
     # ---------- Halaman masuk ----------
     cek(page.locator("#form-login").is_visible(), "belum masuk: hanya formulir login yang tampil")
@@ -68,7 +73,7 @@ with sync_playwright() as pw:
     page.wait_for_selector(".item")
     cek(page.inner_text("#akun-nama") == "Kasir Satu" or page.inner_text("#akun-nama") != "", "nama akun tampil di header")
     cek(page.inner_text("#akun-peran") == "Kasir", "peran Kasir tampil di header")
-    cek(page.locator('.bottomnav [data-tab="rekap"]').is_hidden(), "kasir: tab Rekap tidak ada")
+    cek(page.locator('.bottomnav [data-tab="rekap"]').is_visible(), "kasir: tab Rekap tampil")
     cek(page.locator("#halaman").is_hidden(), "kasir: pindah halaman Rekap tidak ada")
 
     cek(page.locator(".item").count() == 9, "9 menu tampil")
@@ -132,6 +137,23 @@ with sync_playwright() as pw:
     cek(f"Dibayar ke {nama_kasir}" in page.inner_text("#pesanan"), "detail pesanan menampilkan kasir penerima pembayaran")
     cek("Kembalian Rp 29.000" in page.inner_text("#toast"), "toast menyebut kembalian")
     cek("1 transaksi" in page.inner_text("#laporan"), "laporan harian ikut diperbarui")
+
+    # Kasir dapat membuka rekap dan melihat identitas penerima di riwayat tagihan.
+    page.click('.bottomnav [data-tab="rekap"]')
+    page.wait_for_selector(".kartu-kpi")
+    page.wait_for_selector("#rekap-riwayat table tbody tr")
+    cek(page.locator("#sec-rekap").is_visible(), "kasir dapat membuka halaman Rekap")
+    for periode, jumlah_batang in (("harian", 24), ("mingguan", 7)):
+        page.click(f'[data-periode="{periode}"]')
+        page.wait_for_function(
+            f"document.querySelectorAll('.grafik .bar').length === {jumlah_batang}")
+        cek(True, f"kasir dapat melihat rekap {periode}")
+    page.click('[data-periode="bulanan"]')
+    page.wait_for_function("document.querySelectorAll('.grafik .bar').length >= 28")
+    cek(True, "kasir dapat melihat rekap bulanan")
+    cek(nama_kasir in page.inner_text("#rekap-riwayat tbody tr:first-child"),
+        f"riwayat tagihan menampilkan nama penerima pembayaran: {nama_kasir}")
+    page.click('.bottomnav [data-tab="pesanan"]')
 
     # selesai
     page.click("[data-selesai]")
@@ -239,6 +261,18 @@ with sync_playwright() as pw:
     pg = ctx.new_page()
     buka(pg, "pemilik", "pemilik123")
     cek(pg.inner_text("#akun-peran") == "Pemilik", "pemilik: peran tampil di header")
+    cek(pg.locator("#menu-baru-buka").is_visible(), "pemilik: tombol Tambah menu tampil")
+    pg.click("#menu-baru-buka")
+    cek(pg.locator("#form-menu-baru").is_visible(), "pemilik: formulir menu baru terbuka")
+    pg.fill("#menu-nama", "Menu Uji Londho")
+    pg.fill("#menu-kategori", "Minuman")
+    pg.fill("#menu-harga", "18500")
+    pg.fill("#menu-stok", "17")
+    pg.click("#menu-baru-simpan")
+    pg.wait_for_function("document.querySelector('#form-menu-baru').hidden")
+    item_baru = pg.locator(".item").filter(has_text="Menu Uji Londho")
+    cek(item_baru.count() == 1 and item_baru.locator(".harga").inner_text() == "Rp 18.500"
+        and "Stok 17" in item_baru.inner_text(), "menu baru, harga, dan stok tampil setelah disimpan")
     cek(pg.locator("#halaman").is_visible(), "pemilik: tombol Kasir | Rekap tampil di desktop")
     pg.click('#halaman [data-halaman="rekap"]')
     pg.wait_for_selector(".kartu-kpi")
@@ -324,9 +358,24 @@ with sync_playwright() as pw:
     ctx = br.new_context(viewport={"width": 1280, "height": 800})
     pg = ctx.new_page()
     buka(pg)   # kasir
+    cek(pg.locator("#menu-baru-buka").is_hidden(), "kasir tidak melihat tombol Tambah menu")
+    kode = pg.evaluate("""async () => {
+        const token = JSON.parse(sessionStorage.getItem('warkop.sesi')).token;
+        const r = await fetch('/api/menu', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+            body: JSON.stringify({ nama: 'Menu Terlarang', kategori: 'Makanan', harga: 10000, stok: 1 })
+        });
+        return r.status;
+    }""")
+    cek(kode == 403, f"kasir tidak dapat menambah menu lewat API -> {kode} (diharapkan 403)")
+    cek(pg.locator("#halaman").is_visible(), "kasir: tombol Kasir | Rekap tampil di desktop")
+    pg.click('#halaman [data-halaman="rekap"]')
+    pg.wait_for_selector(".kartu-kpi")
+    cek(pg.locator("#sec-rekap").is_visible(), "kasir dapat membuka Rekap dari navigasi desktop")
     kode = pg.evaluate("""async () => (await fetch('/api/tagihan/rekap?periode=harian',
         { headers: { Authorization: 'Bearer ' + JSON.parse(sessionStorage.getItem('warkop.sesi')).token } })).status""")
-    cek(kode == 403, f"kasir memanggil API rekap langsung -> {kode} (diharapkan 403)")
+    cek(kode == 200, f"kasir memanggil API rekap langsung -> {kode} (diharapkan 200)")
     kode = pg.evaluate("async () => (await fetch('/api/pesanan')).status")
     cek(kode == 401, f"tanpa token -> {kode} (diharapkan 401)")
     pg.evaluate("""() => { const s = JSON.parse(sessionStorage.getItem('warkop.sesi')); s.token = s.token.slice(0, -4) + 'AAAA';

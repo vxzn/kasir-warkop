@@ -22,7 +22,7 @@ WIB = timezone(timedelta(hours=7))
 
 auth.muat_konfigurasi(butuh_service_key=False)
 
-app = FastAPI(title="Layanan Auth - Kasir Warkop")
+app = FastAPI(title="Layanan Auth - Warkop Londho")
 pembatas = PembatasLogin(maks_gagal=5, jendela=300, kunci=60)
 
 

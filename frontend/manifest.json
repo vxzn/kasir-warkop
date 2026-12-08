@@ -1,13 +1,13 @@
 {
-  "name": "Kasir Warkop",
-  "short_name": "Kasir Warkop",
-  "description": "Kasir warung kopi: pesan, bayar, dan pantau pesanan dari HP, tablet, atau komputer.",
+  "name": "Kasir Warkop Londho",
+  "short_name": "Warkop Londho",
+  "description": "Aplikasi kasir Warkop Londho untuk mengelola menu, pesanan, pembayaran, dan rekap penjualan.",
   "lang": "id",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f7f1e8",
-  "theme_color": "#6F4E37",
+  "background_color": "#eff6ff",
+  "theme_color": "#1e5d91",
   "icons": [
     {
       "src": "icons/icon-192.png",

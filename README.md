@@ -1,4 +1,4 @@
-# Kasir Warkop
+# Kasir Warkop Londho
 
 **Mata kuliah:** Cloud Computing
 
@@ -9,7 +9,7 @@
 | 1 | Taufiq Hidayatullah | 240602003 |
 | 2 | Fachry Maulana W | 240602068 |
 
-Sistem kasir untuk warung kopi: kasir **masuk dengan akun**, memesan makanan/minuman, stok berkurang otomatis, tagihan dibuat otomatis, lalu kasir menerima pembayaran dan menghitung kembalian. Pemilik juga dapat melihat **rekap penjualan harian, mingguan, dan bulanan**. Dibuat sebagai proyek mata kuliah **Cloud Computing** dengan arsitektur **microservices** yang dijalankan sebagai satu kesatuan memakai Docker Compose, dengan antarmuka **multi-platform (HP, tablet, desktop)** yang dirancang berdasarkan prinsip **HCI/UX**.
+Aplikasi kasir khusus **Warkop Londho**: kasir **masuk dengan akun**, memesan makanan/minuman, stok berkurang otomatis, tagihan dibuat otomatis, lalu kasir menerima pembayaran dan menghitung kembalian. Kasir dan pemilik dapat melihat **rekap penjualan harian, mingguan, dan bulanan**. Dibuat sebagai proyek mata kuliah **Cloud Computing** dengan arsitektur **microservices** yang dijalankan sebagai satu kesatuan memakai Docker Compose, dengan antarmuka **multi-platform (HP, tablet, desktop)** yang dirancang berdasarkan prinsip **HCI/UX**.
 
 > **Baru memulai?** Ikuti [`TUTORIAL.md`](TUTORIAL.md) untuk langkah menjalankan dari nol (Windows/PowerShell).
 
@@ -91,7 +91,7 @@ Buka **http://localhost:8080** dan masuk dengan akun awal:
 | Peran | Nama pengguna | Kata sandi awal | Bisa |
 |---|---|---|---|
 | Pemilik | `pemilik` | `PEMILIK_PASSWORD` di `.env` | Semua, termasuk Rekap penjualan dan tambah menu/akun |
-| Kasir | `kasir1` | `KASIR_PASSWORD` di `.env` | Menu, pesanan, pembayaran, laporan hari ini |
+| Kasir | `kasir1` | `KASIR_PASSWORD` di `.env` | Menu, pesanan, pembayaran, laporan hari ini, dan Rekap penjualan |
 
 > **Rahasia ada di `.env`, bukan di repository.** Sebelum `docker compose up`, buat `.env` dengan `python scripts/buat_env.py --demo` (rahasia dan sandi acak; sandi dicetak sekali di layar). `docker-compose.yml` hanya merujuk `${JWT_SECRET}`, `${SERVICE_KEY}`, `${PEMILIK_PASSWORD}`, `${KASIR_PASSWORD}`; bila `.env` belum ada, compose berhenti dengan pesan yang jelas. `.env` sudah di `.gitignore`, dan `scripts/cek_tanpa_rahasia.py` (dijalankan CI) memastikan tidak ada rahasia yang ikut ke GitHub. Sandi awal hanya dipakai saat database akun masih kosong. `DEMO_DATA=true` mengisi 60 hari data contoh agar Rekap langsung terisi.
 
@@ -126,7 +126,7 @@ Semua endpoint kecuali `POST /api/auth/login` memerlukan token. **K** = kasir, *
 | GET | `/api/tagihan`, `/api/tagihan/{pesanan_id}` | Riwayat / detail tagihan (memuat `dibayar_oleh_nama`) | K, P |
 | POST | `/api/tagihan/{pesanan_id}/bayar` | Bayar (`metode`, `jumlah_bayar`) | K, P |
 | GET | `/api/tagihan/laporan` | Pendapatan hari ini | K, P |
-| GET | `/api/tagihan/rekap?periode=harian\|mingguan\|bulanan&tanggal=YYYY-MM-DD` | **Rekap penjualan periode tertentu** | P |
+| GET | `/api/tagihan/rekap?periode=harian\|mingguan\|bulanan&tanggal=YYYY-MM-DD` | **Rekap penjualan periode tertentu** | K, P |
 
 Rekap berisi total, jumlah transaksi, rata-rata, rincian per jam (harian) atau per tanggal (mingguan/bulanan), rincian per metode bayar, titik tertinggi, dan perbandingan dengan periode sebelumnya. Minggu dihitung Senin-Minggu, zona waktu WIB, hanya tagihan berstatus LUNAS.
 

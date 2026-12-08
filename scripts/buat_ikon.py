@@ -1,14 +1,14 @@
 """Membuat ikon PNG aplikasi (192 dan 512 px) tanpa pustaka tambahan.
 
-Bentuknya sama dengan frontend/icons/icon.svg: cangkir krem di atas latar cokelat.
+Bentuknya sama dengan frontend/icons/icon.svg: cangkir pucat di atas latar biru.
 Jalankan:  python scripts/buat_ikon.py
 """
 import pathlib
 import struct
 import zlib
 
-CAKLAT = (0x6F, 0x4E, 0x37)
-KRIM = (0xF7, 0xF1, 0xE8)
+BIRU = (0x1E, 0x5D, 0x91)
+PALE = (0xE8, 0xF4, 0xFF)
 KELUAR = pathlib.Path(__file__).resolve().parent.parent / "frontend" / "icons"
 
 
@@ -41,7 +41,7 @@ def krim(x, y):
 
 
 def piksel(x, y):
-    return KRIM if krim(x, y) else CAKLAT
+    return PALE if krim(x, y) else BIRU
 
 
 def buat(ukuran, super_=2):

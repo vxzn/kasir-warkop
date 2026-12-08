@@ -1,5 +1,5 @@
 'use strict';
-/* Kasir Warkop - prototype frontend.
+/* Warkop Londho - frontend.
    Tanpa framework: HTML + CSS + JavaScript biasa, supaya mudah dibaca dan dijalankan di platform apa pun. */
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -161,6 +161,58 @@ async function muatMenu() {
   if (!daftarKategori().includes(state.kategori)) state.kategori = 'Semua';
   renderKategori();
   renderMenu();
+}
+
+function tutupFormMenu() {
+  $('#form-menu-baru').reset();
+  $('#form-menu-baru').hidden = true;
+  $('#menu-baru-galat').hidden = true;
+  $('#menu-baru-galat').textContent = '';
+  $('#menu-baru-buka').focus();
+}
+
+async function simpanMenuBaru(e) {
+  e.preventDefault();
+  const galat = $('#menu-baru-galat');
+  if (peran() !== 'pemilik') {
+    galat.textContent = 'Hanya pemilik yang dapat menambahkan menu.';
+    galat.hidden = false;
+    return;
+  }
+
+  const nama = $('#menu-nama').value.trim();
+  const kategori = $('#menu-kategori').value.trim();
+  const harga = Number($('#menu-harga').value);
+  const stok = Number($('#menu-stok').value);
+  if (!nama || !kategori || !Number.isSafeInteger(harga) || harga < 1 ||
+      !Number.isSafeInteger(stok) || stok < 0) {
+    galat.textContent = 'Isi nama, kategori, harga positif, dan stok awal yang valid.';
+    galat.hidden = false;
+    return;
+  }
+
+  const tombol = $('#menu-baru-simpan');
+  tombol.disabled = true;
+  galat.hidden = true;
+  try {
+    const baru = await api('/menu', {
+      method: 'POST',
+      body: JSON.stringify({ nama, kategori, harga, stok }),
+    });
+    state.menu.push(baru);
+    state.kategori = 'Semua';
+    state.q = '';
+    $('#cari').value = '';
+    renderKategori();
+    renderMenu();
+    toast('Menu ' + baru.nama + ' berhasil ditambahkan.');
+    tutupFormMenu();
+  } catch (err) {
+    galat.textContent = err.message;
+    galat.hidden = false;
+  } finally {
+    tombol.disabled = false;
+  }
 }
 
 /* ---------- Keranjang ---------- */
@@ -379,7 +431,6 @@ async function segarkan() {
 
 /* ---------- Navigasi ---------- */
 function setTab(nama) {
-  if (nama === 'rekap' && peran() !== 'pemilik') nama = 'menu';   // kasir tidak punya halaman Rekap
   if (nama !== 'rekap') state.tabKasir = nama;
   document.body.dataset.tab = nama;
   document.querySelectorAll('.bottomnav button').forEach(b => {
@@ -392,7 +443,7 @@ function setTab(nama) {
   if (nama === 'rekap') muatRekap();
 }
 
-/* ---------- Rekap penjualan (khusus pemilik) ---------- */
+/* ---------- Rekap penjualan ---------- */
 function hariIni() {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });   // YYYY-MM-DD, WIB
 }
@@ -521,7 +572,7 @@ function renderRekap(d) {
 }
 
 async function muatRekap() {
-  if (peran() !== 'pemilik') return;
+  if (!state.sesi) return;
   const r = state.rekap;
   if (!r.acuan) r.acuan = hariIni();
   perbaruiKontrolRekap();
@@ -548,6 +599,19 @@ async function muatRekap() {
 
 /* ---------- Pemasangan event ---------- */
 function pasangEvent() {
+  $('#menu-baru-buka').addEventListener('click', () => {
+    const form = $('#form-menu-baru');
+    form.hidden = !form.hidden;
+    $('#menu-baru-galat').hidden = true;
+    if (form.hidden) {
+      form.reset();
+    } else {
+      $('#menu-nama').focus();
+    }
+  });
+  $('#menu-baru-batal').addEventListener('click', tutupFormMenu);
+  $('#form-menu-baru').addEventListener('submit', simpanMenuBaru);
+
   $('#cari').addEventListener('input', e => { state.q = e.target.value; renderMenu(); });
 
   $('#kategori').addEventListener('click', e => {
@@ -653,6 +717,12 @@ function pasangEvent() {
 function tampilkanLogin(info) {
   document.body.dataset.sesi = 'keluar';
   document.body.dataset.peran = '';
+  $('#menu-baru-buka').hidden = true;
+  $('#form-menu-baru').hidden = true;
+  $('#form-menu-baru').reset();
+  $('#menu-baru-galat').hidden = true;
+  $('#menu-baru-galat').textContent = '';
+  $('#halaman').hidden = true;
   $('#login-halaman').hidden = false;
   $('#aplikasi').hidden = true;
   $('#bottomnav').hidden = true;
@@ -672,14 +742,15 @@ function tampilkanAplikasi() {
   const u = state.sesi.user;
   document.body.dataset.sesi = 'masuk';
   document.body.dataset.peran = u.role;
+  $('#menu-baru-buka').hidden = u.role !== 'pemilik';
+  $('#form-menu-baru').hidden = true;
   $('#login-halaman').hidden = true;
   $('#aplikasi').hidden = false;
   $('#bottomnav').hidden = false;
-  const pemilik = u.role === 'pemilik';
-  $('#halaman').hidden = !pemilik;
-  $('#sec-rekap').hidden = !pemilik;
-  document.querySelector('.bottomnav [data-tab="rekap"]').hidden = !pemilik;
-  document.querySelector('.bottomnav').style.setProperty('--kolom', pemilik ? 4 : 3);
+  $('#halaman').hidden = false;
+  $('#sec-rekap').hidden = false;
+  document.querySelector('.bottomnav [data-tab="rekap"]').hidden = false;
+  document.querySelector('.bottomnav').style.setProperty('--kolom', 4);
   $('#akun-nama').textContent = u.nama;
   $('#akun-peran').textContent = u.role === 'pemilik' ? 'Pemilik' : 'Kasir';
   $('#akun').hidden = false;

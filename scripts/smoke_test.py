@@ -107,8 +107,8 @@ s, o = call("POST", AUTH + "/login", {"username": "pemilik", "password": SANDI_P
 cek(s == 200 and o["user"]["role"] == "pemilik", "login pemilik berhasil")
 TOKEN_PEMILIK = o["access_token"]
 
-s, _ = call("GET", TAGIHAN + "/rekap?periode=harian", token=TOKEN_KASIR)
-cek(s == 403, "kasir tidak boleh membuka rekap (403)")
+s, rk = call("GET", TAGIHAN + "/rekap?periode=harian", token=TOKEN_KASIR)
+cek(s == 200 and rk["periode"] == "harian", "kasir boleh membuka rekap penjualan")
 s, _ = call("POST", MENU, {"nama": "X", "kategori": "Y", "harga": 1000, "stok": 1}, token=TOKEN_KASIR)
 cek(s == 403, "kasir tidak boleh menambah menu (403)")
 
@@ -189,7 +189,11 @@ cek(s == 409, "pesanan melebihi stok ditolak")
 s, lap = call("GET", f"{TAGIHAN}/laporan")
 cek(s == 200 and lap["total_pendapatan"] >= total, "laporan pendapatan hari ini terbaca")
 
-# 10. Rekap (pemilik): periode berjalan memuat pembayaran yang baru dibuat
+# 10. Rekap (kasir dan pemilik): periode berjalan memuat pembayaran yang baru dibuat
+TOKEN = TOKEN_KASIR
+s, r = call("GET", f"{TAGIHAN}/rekap?periode=harian")
+cek(s == 200 and r["periode"] == "harian", "kasir dapat membaca rekap harian")
+
 TOKEN = TOKEN_PEMILIK
 s, r = call("GET", f"{TAGIHAN}/rekap?periode=harian")
 cek(s == 200 and r["periode"] == "harian" and len(r["rincian"]) == 24, "rekap harian: 24 jam")
